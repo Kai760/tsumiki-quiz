@@ -35,7 +35,7 @@ export class World {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(20, 1, .5, 400); this.w = 1; this.h = 1;
     this.scene.add(new THREE.HemisphereLight(0xfff3e2, 0x9c7a58, 1.35));
     const key = (this.key = new THREE.DirectionalLight(0xffffff, 2.3)); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.radius = 3;
-    Object.assign(key.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 70 }); this.scene.add(key, key.target);
+    Object.assign(key.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 100 }); this.scene.add(key, key.target);
     this.fill = new THREE.DirectionalLight(0xe8f0ff, .55); this.scene.add(this.fill, this.fill.target);
     // ゆか（あかるい もくめの つくえ）
     const tl = new THREE.TextureLoader();
@@ -46,7 +46,7 @@ export class World {
     this.geo = new THREE.BoxGeometry(1, 1, 1);
     this.faces = faceTextures(null).map((cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
     const im = new Image(); im.onload = () => { faceTextures(im, this.faces.length).forEach((cv, i) => { this.faces[i].image = cv; this.faces[i].needsUpdate = true; }); this.touch(); }; im.src = 'tex/wood.webp';
-    this.root = new THREE.Group(); this.scene.add(this.root); this.layers = []; this.cubes = []; this.side = 1; this.spread = 0; this.offs = []; this.target = [];
+    this.root = new THREE.Group(); this.scene.add(this.root); this.layers = []; this.cubes = []; this.pills = []; this.side = 1; this.spread = 0; this.offs = []; this.target = [];
     this.view = { c: new THREE.Vector3(0, 1, 0), d: 30 }; this.tweens = new Set(); this.ray = new THREE.Raycaster(); this.stickers = new Map(); this.idle = null;
     this.setSide(1); this.loop = this.loop.bind(this); this.raf = 0; this.off = false;
   }
@@ -72,26 +72,28 @@ export class World {
       const tex = this.faces[(i * 7 + j * 3 + k * 5) % this.faces.length];
       const col = new THREE.Color(PAINT[colors ? colors[n++ % colors.length] : color] || color);
       const m = new THREE.Mesh(this.geo, new THREE.MeshStandardMaterial({ color: col, map: tex, roughness: .62, metalness: 0, emissive: 0x000000 }));
-      m.castShadow = m.receiveShadow = true; m.position.set(i - (W - 1) / 2, k + .5, j - (D - 1) / 2);
-      const c = { mesh: m, i, k, j, hidden: hidden.has([i, k, j].join()) }; m.userData.cube = c; this.layers[k].add(m); this.cubes.push(c);
+      const bx = i - (W - 1) / 2, bz = j - (D - 1) / 2; m.castShadow = m.receiveShadow = true; m.position.set(bx, k + .5, bz);
+      const c = { mesh: m, i, k, j, bx, bz, hidden: hidden.has([i, k, j].join()) }; m.userData.cube = c; this.layers[k].add(m); this.cubes.push(c);
+      if (!k) this.pills.push({ i, j, bx, bz, h: h[j][i], cubes: [], off: { x: 0, z: 0 }, to: { x: 0, z: 0 } });
+      this.pills.at(-1).cubes.push(c); c.pill = this.pills.at(-1);
     }
     this.spread = 0; this.touch(); return this.cubes;
   }
   clear() {
     this.unmarkAll(); for (const c of this.cubes) c.mesh.material.dispose();
-    this.layers.forEach((g) => this.root.remove(g)); this.layers = []; this.cubes = []; this.offs = []; this.target = []; this.spread = 0;
+    this.layers.forEach((g) => this.root.remove(g)); this.layers = []; this.cubes = []; this.pills = []; this.offs = []; this.target = []; this.spread = 0;
   }
 
   /* ───── かいごとに ばらばら ───── */
   // ひとつ うえの かいが、したの かいに かさならない ところまで あげる
   spreadOffsets() {
     const { up } = this.basis(), lo = [], hi = [], out = [0];
-    this.layers.forEach((g, k) => { let a = Infinity, b = -Infinity; for (const m of g.children) for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) { const d = (m.position.x + x) * up.x + (k + .5 + y) * up.y + (m.position.z + z) * up.z; a = Math.min(a, d); b = Math.max(b, d); } lo.push(a); hi.push(b); });
+    this.layers.forEach((g, k) => { let a = Infinity, b = -Infinity; for (const c of this.cubes) if (c.k === k) for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) { const d = (c.bx + x) * up.x + (k + .5 + y) * up.y + (c.bz + z) * up.z; a = Math.min(a, d); b = Math.max(b, d); } lo.push(a); hi.push(b); });
     for (let k = 1; k < this.layers.length; k++) out.push(out[k - 1] + Math.max(0, (hi[k - 1] - lo[k] + .55) / up.y));
     return out;
   }
   async explode(on, dur = .9) {
-    const to = on ? this.spreadOffsets() : this.offs.map(() => 0), from = [...this.offs]; this.target = to; this.spread = on ? 1 : 0;
+    const to = on ? this.spreadOffsets() : this.offs.map(() => 0), from = [...this.offs]; this.target = to; this.spread = on ? 'layer' : 0;
     if (!dur) { this.offs = to; this.place(); return; }
     await this.tween(dur, (t) => { this.offs = from.map((f, k) => f + (to[k] - f) * t); this.place(); }, on ? ease.back : ease.drop);
   }
@@ -99,13 +101,37 @@ export class World {
   // かいの なまえを だす ばしょ（ひだりに たてに ならべる）
   labelPoints(offs = this.target) {
     const { right, up } = this.basis(); let a = Infinity;
-    for (const c of this.cubes) for (const x of [-.5, .5]) for (const z of [-.5, .5]) a = Math.min(a, (c.mesh.position.x + x) * right.x + (c.mesh.position.z + z) * right.z);
-    return this.layers.map((g, k) => { let lo = Infinity, hi = -Infinity; for (const m of g.children) for (const y of [-.5, .5]) for (const x of [-.5, .5]) for (const z of [-.5, .5]) { const d = (m.position.x + x) * up.x + (k + .5 + y + offs[k]) * up.y + (m.position.z + z) * up.z; lo = Math.min(lo, d); hi = Math.max(hi, d); } return right.clone().multiplyScalar(a - .25).addScaledVector(up, (lo + hi) / 2); });
+    for (const c of this.cubes) for (const x of [-.5, .5]) for (const z of [-.5, .5]) a = Math.min(a, (c.bx + x) * right.x + (c.bz + z) * right.z);
+    return this.layers.map((g, k) => { let lo = Infinity, hi = -Infinity; for (const c of this.cubes) if (c.k === k) for (const y of [-.5, .5]) for (const x of [-.5, .5]) for (const z of [-.5, .5]) { const d = (c.bx + x) * up.x + (k + .5 + y + offs[k]) * up.y + (c.bz + z) * up.z; lo = Math.min(lo, d); hi = Math.max(hi, d); } return right.clone().multiplyScalar(a - .25).addScaledVector(up, (lo + hi) / 2); });
   }
+
+  /* ───── たての れつ（はしら）ごとに ばらばら ───── */
+  // はしらを よこに ひろげ、うしろの れつほど おくへ さげて、まえの はしらに かくれない ところに おく
+  colTargets() {
+    const { v, right, up } = this.basis(), fh = new THREE.Vector3(v.x, 0, v.z).normalize(), K = 2.35, gap = .32, q = new THREE.Vector3();
+    const dxOf = (p) => (p.bx * right.x + p.bz * right.z) * (K - 1);
+    const rect = (p, push) => { const dx = dxOf(p); let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const x of [-.5, .5]) for (const z of [-.5, .5]) for (const y of [0, p.h]) { q.set(p.bx + x + right.x * dx - fh.x * push, y, p.bz + z + right.z * dx - fh.z * push); const a = q.dot(right), b = q.dot(up); a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); } return [a0, a1, b0, b1]; };
+    const hit = (r, s) => r[0] < s[1] + gap && s[0] < r[1] + gap && r[2] < s[3] + gap && s[2] < r[3] + gap;
+    const placed = [], out = new Map(); let push = 0;
+    for (const j of [...new Set(this.pills.map((p) => p.j))].sort((a, b) => b - a)) {
+      const ps = this.pills.filter((p) => p.j === j);
+      for (;;) { const rs = ps.map((p) => rect(p, push)); if (push > 60 || !rs.some((r) => placed.some((s) => hit(r, s)))) { placed.push(...rs); break; } push += .1; }
+      for (const p of ps) { const dx = dxOf(p); out.set(p, { x: right.x * dx - fh.x * push, z: right.z * dx - fh.z * push }); }
+    }
+    return out;
+  }
+  async explodeCols(on, dur = 1) {
+    const to = on ? this.colTargets() : null; this.spread = on ? 'col' : 0;
+    for (const p of this.pills) { p.from = { ...p.off }; p.to = on ? to.get(p) : { x: 0, z: 0 }; }
+    const f = (t) => { for (const p of this.pills) { p.off.x = p.from.x + (p.to.x - p.from.x) * t; p.off.z = p.from.z + (p.to.z - p.from.z) * t; const lift = Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * .5; for (const c of p.cubes) c.mesh.position.set(c.bx + p.off.x, c.k + .5 + lift, c.bz + p.off.z); } this.touch(); };
+    if (!dur) { f(1); return; }
+    await this.tween(dur, f, ease.inOut);
+  }
+  pillarTop(p) { return new THREE.Vector3(p.bx + p.off.x, p.h + .25, p.bz + p.off.z); }
 
   /* ───── かめら ───── */
   corners(offs = this.target) {
-    const P = []; for (const c of this.cubes) for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) P.push(new THREE.Vector3(c.mesh.position.x + x, c.k + .5 + y + (offs[c.k] || 0), c.mesh.position.z + z)); return P;
+    const P = []; for (const c of this.cubes) for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) P.push(new THREE.Vector3(c.bx + c.pill.to.x + x, c.k + .5 + y + (offs[c.k] || 0), c.bz + c.pill.to.z + z)); return P;
   }
   // ぜんぶが がめんに はいる かめら。pad: [うえ, みぎ, した, ひだり]（がめんの わりあい）
   fit(P, pad = [.08, .08, .08, .08], extra = []) {
