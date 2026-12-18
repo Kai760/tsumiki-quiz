@@ -11,16 +11,17 @@ export const ease = {
 };
 export const PAINT = { ki: '#f3cf98', aka: '#ef4a3d', ao: '#3f8fe6', kiiro: '#ffc928', midori: '#4fb64c', daidai: '#ff8a2a', murasaki: '#a06ad8', momo: '#ff7fae', mizu: '#3fc6d8' };
 
-// かどの まるい はこ（ふつうの はこの てんを まるく よせる）
-function roundedBox(size = .962, r = .09, m = 3) {
-  const S = 2 * m + 1, g = new THREE.BoxGeometry(1, 1, 1, S, S, S), p = g.attributes.position, nr = g.attributes.normal, h = .5, k0 = h - r;
-  const map = (c) => { const k = Math.round((c + h) * S); return k <= m ? -h + (k / m) * r : k0 + ((k - m - 1) / m) * r; };
-  const q = new THREE.Vector3(), i = new THREE.Vector3(), d = new THREE.Vector3();
-  for (let a = 0; a < p.count; a++) {
-    q.set(map(p.getX(a)), map(p.getY(a)), map(p.getZ(a))); i.copy(q).clampScalar(-k0, k0); d.subVectors(q, i).normalize();
-    q.copy(i).addScaledVector(d, r).multiplyScalar(size); p.setXYZ(a, q.x, q.y, q.z); nr.setXYZ(a, d.x, d.y, d.z);
-  }
-  return g;
+// つみきの めんの え：もくめ＋ふちの せん（となりの つみきとの さかいめが わかる）
+// すきまを あけない ふつうの りっぽうたいなので、かくれた つみきは のぞけない
+function faceTextures(img, n = 6) {
+  return Array.from({ length: n }, () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+    x.fillStyle = '#dcdcdc'; x.fillRect(0, 0, 256, 256);
+    if (img) { const s = 150 + Math.random() * 120, sx = Math.random() * (img.width - s), sy = Math.random() * (img.height - s); x.save(); if (Math.random() < .5) { x.translate(256, 0); x.rotate(Math.PI / 2); } x.drawImage(img, sx, sy, s, s, 0, 0, 256, 256); x.restore(); }
+    x.strokeStyle = 'rgba(40,24,10,.88)'; x.lineWidth = 12; x.strokeRect(0, 0, 256, 256);
+    x.strokeStyle = 'rgba(40,24,10,.25)'; x.lineWidth = 22; x.strokeRect(0, 0, 256, 256);
+    return cv;
+  });
 }
 
 const NUM = 'ぜろ いち に さん よん ご ろく なな はち きゅう じゅう じゅういち じゅうに じゅうさん じゅうよん じゅうご じゅうろく じゅうなな じゅうはち じゅうきゅう にじゅう'.split(' ');
@@ -42,7 +43,9 @@ export class World {
     const ft = this.wood.clone(); ft.repeat.set(14, 14); ft.anisotropy = 8;
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: ft, roughness: .85, color: 0xe2c08f }));
     this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
-    this.geo = roundedBox();
+    this.geo = new THREE.BoxGeometry(1, 1, 1);
+    this.faces = faceTextures(null).map((cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
+    const im = new Image(); im.onload = () => { faceTextures(im, this.faces.length).forEach((cv, i) => { this.faces[i].image = cv; this.faces[i].needsUpdate = true; }); this.touch(); }; im.src = 'tex/wood.webp';
     this.root = new THREE.Group(); this.scene.add(this.root); this.layers = []; this.cubes = []; this.side = 1; this.spread = 0; this.offs = []; this.target = [];
     this.view = { c: new THREE.Vector3(0, 1, 0), d: 30 }; this.tweens = new Set(); this.ray = new THREE.Raycaster(); this.stickers = new Map(); this.idle = null;
     this.setSide(1); this.loop = this.loop.bind(this); this.raf = 0; this.off = false;
@@ -66,7 +69,7 @@ export class World {
     for (let k = 0; k < H; k++) { const g = new THREE.Group(); this.layers.push(g); this.root.add(g); this.offs.push(0); this.target.push(0); }
     let n = 0;
     for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) for (let k = 0; k < h[j][i]; k++) {
-      const tex = this.wood.clone(); tex.needsUpdate = true; tex.offset.set(Math.random(), Math.random()); tex.repeat.set(.45, .45); tex.rotation = Math.random() < .5 ? 0 : Math.PI / 2;
+      const tex = this.faces[(i * 7 + j * 3 + k * 5) % this.faces.length];
       const col = new THREE.Color(PAINT[colors ? colors[n++ % colors.length] : color] || color);
       const m = new THREE.Mesh(this.geo, new THREE.MeshStandardMaterial({ color: col, map: tex, roughness: .62, metalness: 0, emissive: 0x000000 }));
       m.castShadow = m.receiveShadow = true; m.position.set(i - (W - 1) / 2, k + .5, j - (D - 1) / 2);
@@ -75,7 +78,7 @@ export class World {
     this.spread = 0; this.touch(); return this.cubes;
   }
   clear() {
-    this.unmarkAll(); for (const c of this.cubes) { c.mesh.material.map.dispose(); c.mesh.material.dispose(); }
+    this.unmarkAll(); for (const c of this.cubes) c.mesh.material.dispose();
     this.layers.forEach((g) => this.root.remove(g)); this.layers = []; this.cubes = []; this.offs = []; this.target = []; this.spread = 0;
   }
 

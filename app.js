@@ -147,8 +147,9 @@ async function correct(b) {
   await wait(1200); if (my !== run) return; $('#stamp').classList.remove('on'); world.unmarkAll(); marks = []; $('#clearBtn').hidden = true;
   const tray = $('#tray'); tray.className = 'win'; tray.innerHTML = '<p>いっしょに かぞえよう！</p>'; await frame(); if (my !== run) return; relayout(true);
   const p = world.explode(true, 1); world.look(fitWith(true), 1); sfx.up(); await p; if (my !== run) return; showLabels(); await wait(350);
+  // かぞえるのは うえの だんから
   let k = 0;
-  for (const layer of world.layers) {
+  for (const layer of [...world.layers].reverse()) {
     const cs = world.cubes.filter((c) => c.mesh.parent === layer).sort((a, c) => a.j - c.j || a.i - c.i);
     for (const c of cs) {
       if (my !== run) return; k++; world.mark(c, k, c.hidden ? 'hide' : 'count'); if (c.hidden) world.glow(c, true); world.hop(c, .2, .28); sfx.count(k - 1, c.hidden); await wait(q.n > 12 ? 250 : 320);
