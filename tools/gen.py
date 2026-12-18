@@ -94,6 +94,8 @@ LV = {
     'easy': dict(H=2, n=(3, 7), cells=(2, 5), grids=[(3, 1), (1, 3), (2, 2), (3, 2), (2, 3), (3, 3)], plan={3: 2, 4: 4, 5: 5, 6: 5, 7: 4}, all=1),
     'normal': dict(H=3, n=(6, 11), cells=(3, 6), grids=[(2, 2), (3, 2), (2, 3), (3, 3)], plan={6: 2, 7: 3, 8: 4, 9: 4, 10: 4, 11: 3}, all=1),
     'hard': dict(H=4, n=(9, 16), cells=(4, 8), grids=[(3, 2), (2, 3), (3, 3), (4, 2), (2, 4), (3, 4)], plan={10: 2, 11: 2, 12: 3, 13: 3, 14: 4, 15: 3, 16: 3}, tries=400000),
+    # おに：4かいだてで とにかく おおい
+    'oni': dict(H=4, n=(20, 30), cells=(7, 13), grids=[(4, 3), (3, 4), (4, 4), (5, 3), (3, 5)], plan={20: 1, 21: 2, 22: 2, 23: 2, 24: 2, 25: 2, 26: 2, 27: 2, 28: 2, 29: 2, 30: 1}, hid=(4, 9), tries=300000),
 }
 
 
@@ -130,11 +132,13 @@ def make(name, rnd):
         if r: pool[k] = r
     out = []
     for n, want in L['plan'].items():
-        c = [r for r in pool.values() if r['n'] == n]
+        lo, hi = L.get('hid', (0, 99))
+        c = [r for r in pool.values() if r['n'] == n and lo <= len(r['hid']) <= hi]
         rnd.shuffle(c)
         by = {}
         for r in c: by.setdefault(len(r['hid']), []).append(r)
         order = sorted(by, reverse=L['H'] > 2)
+        if 'hid' in L: rnd.shuffle(order)
         got = []
         while len(got) < want and any(by.values()):
             for hid in order:

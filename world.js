@@ -24,8 +24,8 @@ function faceTextures(img, n = 6) {
   });
 }
 
-const NUM = 'ぜろ いち に さん よん ご ろく なな はち きゅう じゅう じゅういち じゅうに じゅうさん じゅうよん じゅうご じゅうろく じゅうなな じゅうはち じゅうきゅう にじゅう'.split(' ');
-export const yomi = (n) => NUM[n] || String(n);
+const ONE = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'], TEN = ['', 'じゅう', 'にじゅう', 'さんじゅう', 'よんじゅう'];
+export const yomi = (n) => (n < 1 || n > 49 ? String(n) : TEN[Math.floor(n / 10)] + ONE[n % 10]);
 
 export class World {
   constructor(canvas) {

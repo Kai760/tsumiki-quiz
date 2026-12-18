@@ -95,7 +95,7 @@ async function question() {
 /* ───────── こたえる ───────── */
 function answer() {
   const q = Q, tray = $('#tray'); phase = 'answer'; sfx.ready(); tray.textContent = ''; const cs = choices(q); tray.className = 'n' + cs.length;
-  cs.forEach((n, k) => { const b = el('num', tray, 'button'); b.style.animationDelay = k * .07 + 's'; b.setAttribute('aria-label', `${n}こ`); b.innerHTML = `<b>${n}</b><span class="dots">${'<i></i>'.repeat(n)}</span>`; b.onclick = () => choose(n, b); });
+  cs.forEach((n, k) => { const b = el('num', tray, 'button'); b.style.animationDelay = k * .07 + 's'; b.setAttribute('aria-label', `${n}こ`); b.innerHTML = `<b>${n}</b><span class="dots${n > 20 ? ' many' : ''}">${'<i></i>'.repeat(n)}</span>`; b.onclick = () => choose(n, b); });
 }
 function choose(n, b) {
   if (phase !== 'answer') return; if (n === Q.n) return correct(b);
@@ -152,7 +152,7 @@ async function correct(b) {
   for (const layer of [...world.layers].reverse()) {
     const cs = world.cubes.filter((c) => c.mesh.parent === layer).sort((a, c) => a.j - c.j || a.i - c.i);
     for (const c of cs) {
-      if (my !== run) return; k++; world.mark(c, k, c.hidden ? 'hide' : 'count'); if (c.hidden) world.glow(c, true); world.hop(c, .2, .28); sfx.count(k - 1, c.hidden); await wait(q.n > 12 ? 250 : 320);
+      if (my !== run) return; k++; world.mark(c, k, c.hidden ? 'hide' : 'count'); if (c.hidden) world.glow(c, true); world.hop(c, .2, .28); sfx.count(k - 1, c.hidden); await wait(q.n > 20 ? 170 : q.n > 12 ? 250 : 320);
     }
     const lb = labels[world.layers.indexOf(layer)]; if (lb) { lb.innerHTML += ` ${cs.length}こ`; }
     await wait(220);
