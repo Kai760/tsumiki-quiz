@@ -48,8 +48,8 @@ const quiz = $('#quiz');
 const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); ['#bad', '#sure'].forEach((s) => $(s).classList.remove('on')); $('#stamp').classList.remove('on'); };
 function mount(sel) { const box = $(sel); box.prepend(canvas); world.off = false; world.resize(box.clientWidth, box.clientHeight); }
 let level = 'easy', list = [], at = 0, run = 0, phase = 'idle', Q = null, home = null, labels = [], marks = [], told = false;
-const COLORS = Object.keys(PAINT);
-const pads = () => world.spread ? [.1, .05, .05, Math.min(.42, 92 / world.w)] : [.12, .07, quiz.classList.contains('on') ? .2 : .07, .07];
+const COLORS = Object.keys(PAINT), QCOLORS = COLORS.filter((c) => c !== 'ki'); // つくえと にた いろは もんだいに つかわない
+const pads = () => world.spread ? [.07, .05, .04, Math.min(.42, 92 / world.w)] : [.12, .07, quiz.classList.contains('on') ? .2 : .07, .07];
 const reset = () => { world.stop(); world.idle = null; world.root.position.y = 0; clearLabels(); marks = []; $('#clearBtn').hidden = true; $('#tip').hidden = true; quiz.classList.remove('peek', 'wow'); };
 const fitNow = () => world.fit(world.corners(), pads());
 
@@ -67,10 +67,10 @@ async function title() {
 function prepare(raw, k, side = rnd(2) ? 1 : -1) {
   const W = raw.h[0].length;
   const h = side > 0 ? raw.h : raw.h.map((r) => [...r].reverse()), hid = side > 0 ? raw.hid : raw.hid.map(([i, a, j]) => [W - 1 - i, a, j]);
-  return { h, hid, n: raw.n, side, color: COLORS[k % COLORS.length] };
+  return { h, hid, n: raw.n, side, color: QCOLORS[k % QCOLORS.length] };
 }
 function start(lv) {
-  level = lv; const cs = shuffle(COLORS); list = shuffle(LEVELS[lv]).map((r, k) => ({ ...prepare(r, 0), color: cs[k % cs.length] })); at = 0;
+  level = lv; const cs = shuffle(QCOLORS); list = shuffle(LEVELS[lv]).map((r, k) => ({ ...prepare(r, 0), color: cs[k % cs.length] })); at = 0;
   $('#dots').innerHTML = '<i></i>'.repeat(list.length); show('quiz'); question();
 }
 function choices(q) {

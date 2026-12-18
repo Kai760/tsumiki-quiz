@@ -12,7 +12,7 @@ button:focus-visible{outline:4px solid #1b6fd1;outline-offset:3px}
 
 .screen{position:absolute;inset:0;display:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .screen.on{display:flex;flex-direction:column;align-items:center}
-#world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-mask-image:linear-gradient(transparent,#000 30px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(transparent,#000 30px,#000 calc(100% - 22px),transparent)}
 .stage{position:relative;flex:1;width:calc(100% + 24px);min-height:0;touch-action:none}
 
 /* たいとる */
@@ -91,8 +91,8 @@ header{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;z-ind
 #bad p{background:#e8f4ff;color:#205a94;border:6px solid #5aaef0;border-radius:34px;padding:18px 26px 22px;font-size:clamp(17px,4.9vw,24px);box-shadow:0 10px 24px rgba(0,50,100,.3);animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
 #bad b{display:block;font-size:clamp(42px,13vw,68px);line-height:1.2}
 #sure{background:rgba(60,35,15,.45)}
-#sure .box{background:#fffaf0;border:6px solid #ffc928;border-radius:34px;padding:22px 22px 24px;width:min(88vw,360px);box-shadow:0 12px 30px rgba(60,30,0,.35);animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
-#sure p{font-size:clamp(28px,9vw,40px);line-height:1.2}
+#sure .box{background:#fffaf0;border:6px solid #ffc928;border-radius:34px;padding:22px 20px 24px;width:min(90vw,380px);box-shadow:0 12px 30px rgba(60,30,0,.35);animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+#sure p{font-size:clamp(26px,8.2vw,36px);line-height:1.2;white-space:nowrap}
 #sure small{display:block;font-size:clamp(14px,4.2vw,18px);color:#8a5a2a;margin:6px 0 18px}
 #sure .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #sure .row button{padding:.35em 0 .42em;border-radius:24px;color:#fff;font-size:clamp(22px,7vw,30px);background:var(--b);box-shadow:0 6px 0 var(--d);text-shadow:0 2px 0 var(--d)}

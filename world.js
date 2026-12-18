@@ -36,12 +36,12 @@ export class World {
     const key = (this.key = new THREE.DirectionalLight(0xffffff, 2.3)); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.radius = 3;
     Object.assign(key.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 70 }); this.scene.add(key, key.target);
     this.fill = new THREE.DirectionalLight(0xe8f0ff, .55); this.scene.add(this.fill, this.fill.target);
-    // ゆか（まるく ぼかした もくめの たな）
-    const tl = new THREE.TextureLoader(), floorTex = tl.load('tex/floor.webp', () => this.touch()); floorTex.colorSpace = THREE.SRGBColorSpace; floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(5, 5); floorTex.anisotropy = 4;
-    const fade = document.createElement('canvas'); fade.width = fade.height = 256; const fx = fade.getContext('2d'), gr = fx.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(.55, '#fff'); gr.addColorStop(1, '#000'); fx.fillStyle = gr; fx.fillRect(0, 0, 256, 256);
-    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshStandardMaterial({ map: floorTex, alphaMap: new THREE.CanvasTexture(fade), transparent: true, roughness: .8, color: 0xd9b48a }));
-    this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
+    // ゆか（あかるい もくめの つくえ）
+    const tl = new THREE.TextureLoader();
     this.wood = tl.load('tex/wood.webp', () => this.touch()); this.wood.colorSpace = THREE.SRGBColorSpace; this.wood.wrapS = this.wood.wrapT = THREE.RepeatWrapping;
+    const ft = this.wood.clone(); ft.repeat.set(14, 14); ft.anisotropy = 8;
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: ft, roughness: .85, color: 0xe2c08f }));
+    this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
     this.geo = roundedBox();
     this.root = new THREE.Group(); this.scene.add(this.root); this.layers = []; this.cubes = []; this.side = 1; this.spread = 0; this.offs = []; this.target = [];
     this.view = { c: new THREE.Vector3(0, 1, 0), d: 30 }; this.tweens = new Set(); this.ray = new THREE.Raycaster(); this.stickers = new Map(); this.idle = null;
@@ -143,11 +143,11 @@ export class World {
   mark(cube, num, kind = 'mark', dir = new THREE.Vector3(0, 1, 0)) {
     this.unmark(cube); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.sticker(num, kind), depthTest: false, depthWrite: false }));
     s.renderOrder = 10; s.position.copy(dir).multiplyScalar(.5); s.scale.setScalar(.01); cube.mesh.add(s); this.stickers.set(cube, s);
-    const big = kind === 'mark' ? .56 : .62; this.tween(.32, (t) => { s.scale.setScalar(Math.max(.01, big * t)); }, ease.back);
+    const big = kind === 'mark' ? .6 : .78; this.tween(.32, (t) => { s.scale.setScalar(Math.max(.01, big * t)); }, ease.back);
   }
   unmark(cube) { const s = this.stickers.get(cube); if (!s) return; s.material.dispose(); cube.mesh.remove(s); this.stickers.delete(cube); this.touch(); }
   unmarkAll() { [...this.stickers.keys()].forEach((c) => this.unmark(c)); }
-  glow(cube, on) { cube.mesh.material.emissive.set(on ? 0xff4f95 : 0x000000); cube.mesh.material.emissiveIntensity = on ? .28 : 0; this.touch(); }
+  glow(cube, on) { cube.mesh.material.emissive.set(on ? 0xff4f95 : 0x000000); cube.mesh.material.emissiveIntensity = on ? .42 : 0; this.touch(); }
   hop(cube, h = .22, dur = .32) { const m = cube.mesh, y0 = cube.k + .5; return this.tween(dur, (t) => { m.position.y = y0 + Math.sin(t * Math.PI) * h; }); }
 
   /* ───── うごき ───── */
