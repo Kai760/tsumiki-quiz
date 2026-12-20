@@ -50,7 +50,7 @@ const show = (id) => { document.querySelectorAll('.screen').forEach((s) => s.cla
 function mount(sel) { const box = $(sel); box.prepend(canvas); world.off = false; world.resize(box.clientWidth, box.clientHeight); }
 let level = 'easy', list = [], at = 0, run = 0, phase = 'idle', Q = null, home = null, labels = [], marks = [], told = false;
 const COLORS = Object.keys(PAINT), QCOLORS = COLORS.filter((c) => c !== 'ki'); // つくえと にた いろは もんだいに つかわない
-const pads = () => world.spread === 'layer' ? [.07, .05, .04, Math.min(.42, 92 / world.w)] : world.spread === 'col' ? [.1, .05, .04, .05] : [.12, .07, quiz.classList.contains('on') ? .2 : .07, .07];
+const pads = () => world.spread === 'col' ? [.1, .05, .04, .05] : [.12, .07, quiz.classList.contains('on') ? .2 : .07, .07];
 const reset = () => { world.stop(); world.idle = null; world.root.position.y = 0; clearLabels(); marks = []; $('#clearBtn').hidden = true; $('#tip').hidden = true; quiz.classList.remove('peek', 'wow'); };
 const fitNow = () => world.fit(world.corners(), pads());
 
@@ -58,10 +58,9 @@ const fitNow = () => world.fit(world.corners(), pads());
 async function title() {
   const my = ++run; synth && synth.cancel(); phase = 'title'; show('title'); mount('#titleStage'); reset();
   world.setSide(1); world.build([[2, 3, 2], [1, 2, 1], [0, 1, 1]], { colors: shuffle(COLORS) }); home = fitNow; world.look(home());
-  for (let n = 0; my === run; n++) {
-    const cols = n % 2 === 1, go = (on, d) => (cols ? world.explodeCols(on, d) : world.explode(on, d));
-    await wait(2300); if (my !== run) return; const up = go(true, 1); world.look(home(), 1); sfx.up(); await up; if (my !== run) return;
-    await wait(1700); if (my !== run) return; const down = go(false, .9); world.look(home(), .9); sfx.land(3); await down;
+  while (my === run) {
+    await wait(2300); if (my !== run) return; const up = world.explodeCols(true, 1); world.look(home(), 1); sfx.up(); await up; if (my !== run) return;
+    await wait(1700); if (my !== run) return; const down = world.explodeCols(false, .9); world.look(home(), .9); sfx.land(3); await down;
   }
 }
 
@@ -117,30 +116,24 @@ function tapCube(hit) {
 }
 $('#clearBtn').onclick = () => { if (!['answer', 'hint'].includes(phase)) return; sfx.tap(); world.unmarkAll(); marks = []; $('#clearBtn').hidden = true; };
 
-/* ───────── ひんと1：かいごとに ばらばら／ひんと2：たての れつごとに ばらばら ───────── */
-const HINT = { layer: { sub: '1かいずつ ばらばらに なるよ', say: '1かいずつ かぞえてみよう！' }, col: { sub: 'たてに 1れつずつ ばらばらに なるよ', say: 'たての れつごとに かぞえてみよう！' } };
-let hintKind = 'layer';
-function askHint(kind) { if (phase !== 'answer') return; unlock(); sfx.ask(); hintKind = kind; phase = 'sure'; $('#sureSub').textContent = HINT[kind].sub; $('#sure').classList.add('on'); say('ほんとうに みる？'); $('#sureNo').focus({ preventScroll: true }); }
-$('#hintBtn').onclick = () => askHint('layer');
-$('#hint2Btn').onclick = () => askHint('col');
+/* ───────── ひんと：たての れつ（はしら）ごとに ばらばら ───────── */
+$('#hintBtn').onclick = () => { if (phase !== 'answer') return; unlock(); sfx.ask(); phase = 'sure'; $('#sure').classList.add('on'); say('ほんとうに みる？'); $('#sureNo').focus({ preventScroll: true }); };
 $('#sureNo').onclick = () => { if (phase !== 'sure') return; sfx.tap(); $('#sure').classList.remove('on'); phase = 'answer'; synth && synth.cancel(); };
-$('#sureYes').onclick = () => { if (phase !== 'sure') return; sfx.tap(); $('#sure').classList.remove('on'); peek(hintKind); };
-const split = (kind, on, d) => (kind === 'col' ? world.explodeCols(on, d) : world.explode(on, d));
-async function spread(kind, on, my) {
+$('#sureYes').onclick = () => { if (phase !== 'sure') return; sfx.tap(); $('#sure').classList.remove('on'); peek(); };
+async function spread(on, my) {
   if (on) { quiz.classList.add('peek'); await frame(); if (my !== run) return; relayout(true); }
-  const p = split(kind, on, on ? 1 : .8); world.look(fitNow(), on ? 1 : .8); on ? sfx.up() : sfx.land(kind === 'col' ? 3 : world.layers.length); if (!on) clearLabels(); await p; if (my !== run) return;
-  if (on) { if (kind === 'layer') layerLabels(); } else { quiz.classList.remove('peek'); await frame(); if (my !== run) return; relayout(true); }
+  const p = world.explodeCols(on, on ? 1 : .8); world.look(fitNow(), on ? 1 : .8); on ? sfx.up() : sfx.land(3); await p; if (my !== run) return;
+  if (!on) { quiz.classList.remove('peek'); await frame(); if (my !== run) return; relayout(true); }
 }
-async function peek(kind) {
-  const my = run; phase = 'hint'; $('#tip').hidden = true; say(HINT[kind].say);
-  await spread(kind, true, my); if (my !== run) return;
+async function peek() {
+  const my = run; phase = 'hint'; $('#tip').hidden = true; say('たての れつごとに かぞえてみよう！');
+  await spread(true, my); if (my !== run) return;
   const bar = $('#clock i'); bar.getAnimations?.().forEach((a) => a.cancel()); bar.animate?.([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: PEEK, easing: 'linear', fill: 'forwards' });
   await wait(PEEK); if (my !== run) return;
-  await spread(kind, false, my); if (my !== run) return; phase = 'answer';
+  await spread(false, my); if (my !== run) return; phase = 'answer';
 }
 // がめんの うえの ふだ（3Dの ばしょに ついていく）
 function label(html, at, cls = 'lbl', delay = 0) { const e = el(cls, $('#stage')); e.innerHTML = html; e.style.animationDelay = delay + 's'; labels.push({ e, at }); placeLabels(); return e; }
-function layerLabels() { clearLabels(); world.layers.forEach((g, k) => label(`<b>${k + 1}</b>かい`, () => world.labelPoints(world.offs)[k], 'lbl', k * .08)); }
 function placeLabels() { for (const l of labels) { const [x, y] = world.project(l.at()); l.e.style.transform = `translate(${x}px,${y}px)`; } }
 function clearLabels() { labels.forEach((l) => l.e.remove()); labels = []; }
 if (world) world.onFrame = placeLabels;
@@ -169,7 +162,7 @@ function next() { if (phase !== 'good') return; phase = 'idle'; sfx.tap(); at++;
 async function finish() {
   const my = ++run; phase = 'end'; show('end'); mount('#endStage'); reset(); sfx.fan(); confetti(); say('ぜんぶ、できた！　すごい、すごい！');
   world.setSide(1); world.build([[1, 2, 1], [2, 4, 2], [1, 2, 1]], { colors: shuffle(COLORS) }); home = fitNow; world.look(home());
-  while (my === run) { await wait(1500); if (my !== run) return; const up = world.explode(true, 1); world.look(home(), 1); await up; await wait(900); if (my !== run) return; const d = world.explode(false, .8); world.look(home(), .8); sfx.land(3); await d; }
+  while (my === run) { await wait(1500); if (my !== run) return; const up = world.explodeCols(true, 1); world.look(home(), 1); await up; await wait(900); if (my !== run) return; const d = world.explodeCols(false, .8); world.look(home(), .8); sfx.land(3); await d; }
 }
 
 /* ───────── ゆびの そうさ（たっち だけ。まわさない） ───────── */

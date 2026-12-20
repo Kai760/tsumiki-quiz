@@ -2,6 +2,8 @@
 # 高さの地図（はしらの高さ）を乱数で作り、決まった角度から見たときに
 #   ・どのはしらも、いちばん上の面が 6わり以上 見える（＝上にいくつ積んであるか読める）
 #   ・見えない積み木は、上の積み木を支えている積み木だけ
+#   ・あいている ゆかに もし つみきが 1こ あったら、それが ちゃんと 見える
+#     （うしろに ひくい つみきが かくれて いるかも？ と まよわない）
 # になるものだけを残す。見えない積み木の数で むずかしさを そろえる。
 import itertools, json, math, random, sys
 import numpy as np
@@ -55,6 +57,26 @@ def look(h):
     return cs, vis
 
 
+def ghosts(h):
+    # かたちの なかの あいている マスに つみきを 1こ おいたら、上の面が どれだけ 見えるか
+    occ = {(i, j) for j, row in enumerate(h) for i, c in enumerate(row) if c}
+    W, D = len(h[0]), len(h)
+    near = {(i, j) for j in range(D) for i in range(W)}  # かたちの なかの あき マス
+    lo = np.array(cubes(h), float); hi = lo + 1; v = np.array(V)
+    e = [(.04 + .92 * (a + .5) / N) for a in range(N)]
+    out = {}
+    for i, j in sorted(near - occ):
+        p = np.array([(i + a, 1, j + b) for a in e for b in e])[:, None, :]
+        with np.errstate(divide='ignore'):
+            u, w = (lo[None] - p) / v, (hi[None] - p) / v
+        t0 = np.maximum(np.minimum(u, w).max(2), 1e-6); t1 = np.maximum(u, w).min(2)
+        out[(i, j)] = float(1 - (t0 < t1).any(1).mean())
+    return out
+
+
+GHOST = .5  # あいた マスの つみきは 上の面が 5わり以上 見えること
+
+
 def connected(h):
     cells = [(i, j) for j, row in enumerate(h) for i, c in enumerate(row) if c]
     if not cells: return False
@@ -82,6 +104,7 @@ def judge(h, H):
     hidden = [c for c in cs if sum(vis[c].values()) == 0]
     # ほんの すこしだけ 見える つみきは まぎらわしいので さける
     if any(0 < sum(vis[c].values()) < .12 for c in cs): return None
+    if any(g < GHOST for g in ghosts(h).values()): return None
     return {'h': h, 'n': len(cs), 'hid': [list(c) for c in hidden]}
 
 
